@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Light In Fog: a component for a light that sets how much it shows in the fog (0 = it lights surfaces but the fog
+  ignores it). Works with both methods.
+
 ## 0.2.0
 
 - Method: Marched (default; each half-resolution pixel's ray is marched, now with an animated step offset and a soft

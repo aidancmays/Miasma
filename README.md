@@ -62,5 +62,6 @@ Any other effect can read it the same way.
 
 - Up to 16 Fog Volumes are drawn at once (the nearest to the camera).
 - The grid is coarse, so fog edges and shafts are soft; fast-moving lights leave a short trail (Smoothing).
+- Light cookies don't shape a light in the fog. Put **Light In Fog** on a light to turn it down, or off, in the fog.
 - Other lights don't cast shadows into the fog (a torch behind a wall still glows through it a little).
 - Cost grows with Quality and with the number of other lights (up to 32).

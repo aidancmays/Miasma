@@ -322,6 +322,8 @@ Shader "Hidden/Miasma"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            float _MiasmaLightFog[256]; // per additional light: how much it shows in the fog (Light In Fog)
+
             // A different spot along each ray every frame (interleaved gradient noise), so the steps show as fine grain
             // that moves instead of a fixed pattern.
             float StepOffset(float2 pixel, float frame)
@@ -382,7 +384,12 @@ Shader "Hidden/Miasma"
                             Light other = GetAdditionalLight(lightIndex, p, half4(1, 1, 1, 1));
                             // Even glow, and soft near the bulb (no blinding peak there).
                             float a = other.distanceAttenuation * other.shadowAttenuation;
-                            light += other.color * (a / (1.0 + a)) * _MiasmaLight.z;
+                            #if USE_CLUSTER_LIGHT_LOOP
+                            uint fogIndex = lightIndex;
+                            #else
+                            uint fogIndex = GetPerObjectLightIndex(lightIndex);
+                            #endif
+                            light += other.color * (a / (1.0 + a)) * _MiasmaLight.z * _MiasmaLightFog[min(fogIndex, 255u)];
                         LIGHT_LOOP_END
                     }
                     #endif

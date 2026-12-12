@@ -148,6 +148,7 @@ namespace Miasma
             public static readonly int LightColours = Shader.PropertyToID("_MiasmaLightColours");
             public static readonly int LightSpots = Shader.PropertyToID("_MiasmaLightSpots");
             public static readonly int LightSpotAngles = Shader.PropertyToID("_MiasmaLightSpotAngles");
+            public static readonly int LightFog = Shader.PropertyToID("_MiasmaLightFog");
             public static readonly int VolumeCount = Shader.PropertyToID("_MiasmaVolumeCount");
             public static readonly int VolumeMatrices = Shader.PropertyToID("_MiasmaVolumeMatrices");
             public static readonly int VolumeParams = Shader.PropertyToID("_MiasmaVolumeParams");
@@ -165,6 +166,7 @@ namespace Miasma
         }
 
         const int MaxLights = 32;
+        const int MaxShaderLights = 256; // URP's most additional lights; matches _MiasmaLightFog in the shader
         const float Near = 0.3f;
 
         /// <summary>Per camera: last frame's froxels (to blend with) and where the camera was.</summary>
@@ -285,6 +287,7 @@ namespace Miasma
             readonly Vector4[] lightColours = new Vector4[MaxLights];
             readonly Vector4[] lightSpots = new Vector4[MaxLights];
             readonly Vector4[] lightSpotAngles = new Vector4[MaxLights];
+            readonly float[] lightFog = new float[MaxShaderLights];
             readonly List<FogVolume> nearest = new();
             readonly List<(float brightness, int index)> lightOrder = new();
             readonly Vector3[] shDirections = { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
@@ -446,6 +449,13 @@ namespace Miasma
                     mainColour = new Vector4(c.r, c.g, c.b, 0f);
                 }
 
+                // Marched: how much each light shows in the fog (Light In Fog), in URP's additional light order (the
+                // visible lights without the main one).
+                int slot = 0;
+                for (int i = 0; i < visible.Length && slot < MaxShaderLights; i++)
+                    if (i != mainIndex) lightFog[slot++] = LightInFog.StrengthOf(visible[i].light);
+                while (slot < MaxShaderLights) lightFog[slot++] = 1f;
+
                 lightOrder.Clear();
                 if (feature.otherLights)
                 {
@@ -455,7 +465,8 @@ namespace Miasma
                         VisibleLight v = visible[i];
                         if (v.lightType != LightType.Point && v.lightType != LightType.Spot) continue;
                         // How much it can light the fog near the camera: bright, wide lights close by first.
-                        Color c = v.finalColor;
+                        Color c = v.finalColor * LightInFog.StrengthOf(v.light);
+                        if (c.maxColorComponent <= 0f) continue;
                         Vector3 lp = v.localToWorldMatrix.GetColumn(3);
                         float r = Mathf.Max(0.01f, v.range);
                         float d2 = Mathf.Max((lp - position).sqrMagnitude - r * r, 1f);
@@ -473,7 +484,7 @@ namespace Miasma
                     Vector3 p = v.localToWorldMatrix.GetColumn(3);
                     float range = Mathf.Max(0.01f, v.range);
                     lightPositions[n] = new Vector4(p.x, p.y, p.z, 1f / (range * range));
-                    Color c = v.finalColor;
+                    Color c = v.finalColor * LightInFog.StrengthOf(v.light);
                     if (lightCut > 0f) c *= Mathf.Clamp01((lightOrder[n].brightness - lightCut) / lightCut);
                     bool spot = v.lightType == LightType.Spot;
                     lightColours[n] = new Vector4(c.r, c.g, c.b, spot ? 1f : 0f);
@@ -531,6 +542,7 @@ namespace Miasma
                 block.SetVector(Ids.Ambient, ambient);
                 block.SetVector(Ids.Noise, noise);
                 block.SetVector(Ids.Range, new Vector4(slices.y, feature.steps, state.frame & 63, 0f));
+                block.SetFloatArray(Ids.LightFog, lightFog);
                 block.SetFloat(Ids.VolumeCount, volumeCount);
                 block.SetMatrixArray(Ids.VolumeMatrices, volumeMatrices);
                 block.SetVectorArray(Ids.VolumeParams, volumeParams);
